@@ -23,10 +23,12 @@ self.addEventListener('fetch', (event) => {
   if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/ws/') || url.pathname === '/ca.crt') return
 
   if (req.mode === 'navigate') {
-    // Network first so updates land immediately; cached shell when offline.
+    // Network first so updates land immediately; cached shell when offline or when
+    // the PC refuses unauthenticated requests (it serves the shell only while pairing).
     event.respondWith(
       fetch(req)
         .then((res) => {
+          if (!res.ok) return caches.match('/').then((hit) => hit || res)
           const copy = res.clone()
           caches.open(CACHE).then((c) => c.put('/', copy))
           return res

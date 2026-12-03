@@ -35,6 +35,13 @@ LEGACY_REFRESH_COOKIE = "kursor_rt"  # set by versions before the rename
 REFRESH_COOKIE_PATH = "/api/auth"
 UNSAFE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
 _SAFE_HOST = re.compile(r"^[A-Za-z0-9.\-:\[\]]{1,255}$")
+# Reachable without a token, so only served while a pairing window is open.
+PRE_AUTH_PATHS = frozenset({"/api/health", "/ca.crt"})
+
+
+def is_pre_auth_resource(path: str) -> bool:
+    """Health probe, CA certificate and web client files: everything a caller can fetch with no credentials."""
+    return path in PRE_AUTH_PATHS or not path.startswith(("/api/", "/ws/"))
 
 
 # ---- helpers ----------------------------------------------------------------
@@ -221,6 +228,11 @@ def create_app(svc: Services) -> FastAPI:
             audit("http_rejected_host", logging.WARNING, ip=ip, host=host, path=path)
             return error(421, "bad_host", "Host non consentito")
 
+        # Default deny: outside a pairing window only token-bearing requests get an answer.
+        if is_pre_auth_resource(path) and svc.pairing.active_until() is None:
+            audit("http_rejected_locked", ip=ip, path=path)
+            return error(404, "not_found", "Not found")
+
         if path.startswith("/api/"):
             if request.method in UNSAFE_METHODS and not svc.origin.origin_ok(request.headers.get("origin")):
                 audit("http_rejected_origin", logging.WARNING, ip=ip, origin=request.headers.get("origin"), path=path)
@@ -290,16 +302,17 @@ def create_app(svc: Services) -> FastAPI:
             audit("pair_blocked", logging.WARNING, ip=ip, retry_after=retry)
             return error(429, "locked_out", "Troppi tentativi falliti. Riprova più tardi.", retry_after=retry)
 
-        if not svc.password.is_set():
-            audit("pair_failed", logging.WARNING, ip=ip, reason="password_not_set")
-            return error(409, "password_not_set",
-                         "Imposta prima una password nella finestra di PadLink sul PC.")
-        # No pairing window: answer before checking the password, so /pair is never a password oracle.
+        # No pairing window: refuse first, so a closed /pair reveals nothing (not even whether a
+        # password is set) and is never a password oracle.
         if svc.pairing.active_until() is None:
             await asyncio.sleep(0.4 + secrets.randbelow(400) / 1000)
             audit("pair_failed", logging.WARNING, ip=ip, reason="no_session")
             return error(401, "pairing_closed",
                          "Nessuna associazione attiva. Sul PC apri PadLink e premi «Associa un nuovo telefono».")
+        if not svc.password.is_set():
+            audit("pair_failed", logging.WARNING, ip=ip, reason="password_not_set")
+            return error(409, "password_not_set",
+                         "Imposta prima una password nella finestra di PadLink sul PC.")
         # The password is checked before the PIN: a wrong password does not burn the PIN,
         # but it counts towards the per-IP lockout like a wrong PIN.
         if not await asyncio.to_thread(svc.password.verify, body.password):

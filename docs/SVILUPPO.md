@@ -79,6 +79,7 @@ PadLink/
 | Intercettazione | **TLS ovunque** (HTTPS/WSS) con cipher ECDHE + AEAD. In LAN si usa una **CA locale con X.509 name constraints**: anche se la sua chiave venisse rubata, potrebbe firmare solo IP privati, `localhost` e `*.local`, mai siti pubblici. |
 | MITM sull'app | **Certificate pinning**: il QR contiene l'impronta SHA-256 della CA del PC (`#pair=…&fp=…`) e l'app accetta *solo* quella come radice. Le CA di sistema e quelle installate dall'utente vengono ignorate. Senza QR, l'app mostra un **codice di verifica** (`XXXX-XXXX-XXXX`, 48 bit) da confrontare con quello sul PC. Se il certificato cambia, l'app blocca la connessione prima di inviare qualsiasi token. Sul telefono non si installa nulla. |
 | Esposizione accidentale | Il server accetta **solo** client della rete locale (IP privati), di VPN (range CGNAT di Tailscale) o di un tunnel locale (`127.0.0.1`). Se il PC finisce esposto su Internet per errore (port forwarding, UPnP, DMZ), le richieste da IP pubblici vengono rifiutate (HTTP 403 `lan_only`, WS 4403) e registrate. |
+| Default deny | Fuori da una finestra di associazione il server risponde solo a richieste con token: `/api/health`, `/ca.crt` e i file del client web rispondono 404, e `/api/auth/pair` risponde `pairing_closed` senza controllare la password. Si aprono solo durante i 5 minuti di «Associa un nuovo telefono». La PWA nel browser usa allora la shell in cache del service worker. |
 | Visione dello schermo | Quando un telefono guarda lo schermo, la finestra del PC lo dice esplicitamente ("Sta guardando lo schermo: …") e compare una notifica. |
 | XSS nelle app | CSP anche nelle app native (meta inserito in build da `vite.config.ts`). Nessun `eval` o script inline. Dipendenze verificate con `npm audit` e `pip-audit`. |
 | Permessi per dispositivo | Dalla finestra del PC ogni telefono può essere limitato: schermo, app, appunti, spegnimento. Il server li applica a ogni richiesta (HTTP 403 `no_permission`, WS 4403). Mouse e tastiera restano sempre consentiti. |
@@ -88,7 +89,7 @@ PadLink/
 | Telefono rubato | Sblocco facoltativo dell'app con impronta o volto, che è richiesta di default anche per spegnere e terminare. |
 | Aggiornamenti | Controllo giornaliero facoltativo di una nuova versione, con manifest firmato **Ed25519** (`server/padlink/updates.py`): un sito compromesso non può annunciare aggiornamenti falsi. |
 | Rete pubblica | Se Windows classifica la rete come «Pubblica», la finestra di PadLink mostra un avviso. |
-| Uso occulto | **Nessuna modalità nascosta.** L'icona nel tray è sempre visibile, diventa verde e mostra una notifica quando un telefono si connette. La finestra indica chi sta controllando il PC. **Pausa** (codice 4423) e revoca sono a un clic. Al primo avvio c'è una schermata di consenso, e l'avvio automatico è facoltativo. |
+| Uso occulto | **Nessuna modalità nascosta.** L'icona nel tray è sempre visibile, diventa verde e mostra una notifica quando un telefono si connette. La finestra indica chi sta controllando il PC. **Pausa** (codice 4423) e revoca sono a un clic. Al primo avvio c'è una schermata di consenso, che annuncia l'avvio automatico all'accesso a Windows (attivo di default, disattivabile dalle opzioni). |
 | Esposizione su internet | Nessun port forwarding. Si passa da **Cloudflare Tunnel** (+ Cloudflare Access) oppure da **WireGuard/Tailscale**. In modalità tunnel il server ascolta solo su `127.0.0.1`. |
 | Revoca | `python -m padlink revoke <id>` oppure il pulsante nell'app. Le sessioni live si chiudono entro circa 2 secondi (codice 4409). Anche gli access token ancora validi smettono subito di funzionare. |
 | Azioni distruttive | Il pulsante va **tenuto premuto** per confermare. Il server richiede `confirm` uguale al nome dell'azione e accetta al massimo 1 azione ogni 5 s per dispositivo. |
@@ -162,7 +163,7 @@ I certificati si generano da soli a `run`. Puoi anche gestirli a mano:
 
 **Installa la CA sul telefono una sola volta.** Serve per una connessione fidata, senza avvisi, e per installare la PWA.
 
-1. Dal telefono, sulla stessa Wi-Fi, apri `https://<IP-del-PC>:8443/ca.crt`. Accetta l'avviso del browser solo per questo download.
+1. Apri una finestra di associazione (`/ca.crt` risponde solo allora). Dal telefono, sulla stessa Wi-Fi, apri `https://<IP-del-PC>:8443/ca.crt`. Accetta l'avviso del browser solo per questo download.
 2. Prima di fidarti, confronta l'impronta SHA-256 mostrata dal telefono con quella stampata nel terminale.
 3. **iOS:** Impostazioni → *Profilo scaricato* → Installa. Poi Impostazioni → Generali → Info → **Impostazioni certificati attendibili** → attiva "PadLink Local CA".
    **Android:** Impostazioni → Sicurezza → Crittografia e credenziali → Installa un certificato → **Certificato CA** → scegli `padlink-ca.crt`.

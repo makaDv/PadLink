@@ -33,7 +33,7 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
-Name: "autostart"; Description: "Avvia PadLink all'accesso a Windows"; Flags: unchecked
+Name: "autostart"; Description: "Avvia PadLink all'accesso a Windows"
 
 [Files]
 Source: "..\..\dist\PadLink\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs

@@ -33,13 +33,21 @@ for _ in range(50):
     try:
         s, h, b = req("GET", "/api/health"); break
     except Exception: time.sleep(0.2)
-check("health over verified TLS", s == 200 and b["status"] == "ok")
-check("security headers", "content-security-policy" in h and h.get("x-frame-options") == "DENY", h)
-
-check("health hides version", "version" not in b, b)
+check("health closed with no pairing window -> 404", s == 404, (s, b))
+s, _, _ = req("GET", "/ca.crt")
+check("ca.crt closed with no pairing window -> 404", s == 404, s)
+s, _, _ = req("GET", "/")
+check("web client closed with no pairing window -> 404", s == 404, s)
 
 mgr = PairingManager(DATA / "pairing.json", load_or_create_secret(DATA / "secret.key"), 300, 5)
+s, _, b = req("POST", "/api/auth/pair", {"secret": "123456", "device_name": "t"}, {"Origin": ORIGIN})
+check("pair with no pairing window -> 401 pairing_closed (password state hidden)",
+      s == 401 and b["detail"]["code"] == "pairing_closed", b)
 sess = mgr.new_session()
+s, h, b = req("GET", "/api/health")
+check("health over verified TLS while pairing", s == 200 and b["status"] == "ok", (s, b))
+check("security headers", "content-security-policy" in h and h.get("x-frame-options") == "DENY", h)
+check("health hides version", "version" not in b, b)
 pwstore = PasswordStore(DATA / "password.json")
 s, _, b = req("POST", "/api/auth/pair", {"secret": sess.pin, "device_name": "t"}, {"Origin": ORIGIN})
 check("pair without PC password set -> 409", s == 409 and b["detail"]["code"] == "password_not_set", b)

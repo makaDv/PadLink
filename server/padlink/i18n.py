@@ -161,6 +161,11 @@ EN: dict[str, str] = {
     "Privato": "Private",
     "Nessun account e nessun dato raccolto: tutto resta fra il PC e i tuoi dispositivi, cifrato.":
         "No account and no data collected: everything stays between the PC and your devices, encrypted.",
+    "Avvio automatico": "Automatic start",
+    "PadLink si avvia all'accesso a Windows, nell'area di notifica. Puoi disattivarlo dalle opzioni nella finestra "
+    "di PadLink.":
+        "PadLink starts when you sign in to Windows, in the notification area. You can turn this off in the options "
+        "in the PadLink window.",
     "Proseguendo accetti i Termini d'uso e l'Informativa privacy, consultabili in ogni momento dalla finestra di PadLink.":
         "By continuing you accept the Terms of use and the Privacy policy, available at any time from the PadLink window.",
     "Accetto e continuo": "I accept, continue",

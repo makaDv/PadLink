@@ -7,7 +7,8 @@ Design rules (transparency first, this is NOT a stealth tool):
   notification appears whenever a phone takes control;
 * a "Pausa" switch refuses remote control instantly without unpairing;
 * the pairing QR/PIN is only shown on request and expires after 5 minutes;
-* explicit consent to the terms on first run; autostart is opt-in;
+* explicit consent to the terms on first run; autostart is turned on at that point,
+  stated in the consent window, and can be switched off in the options;
 * runs as the normal user (no admin rights, no service, no hooks).
 """
 
@@ -152,7 +153,7 @@ def _logo_photo(size: int) -> Any:
         return None
 
 
-# ---- autostart (HKCU, opt-in) -------------------------------------------------------------
+# ---- autostart (HKCU, on after first-run consent) -------------------------------------------------------------
 def _autostart_command() -> str:
     if getattr(sys, "frozen", False):
         return f'"{sys.executable}" --minimized'
@@ -1034,6 +1035,8 @@ def ensure_consent(settings: Any) -> bool:
         (GREEN, "Sempre visibile", "Quando un telefono è connesso l'icona vicino all'orologio diventa verde e compare un "
                                    "avviso. Puoi mettere in pausa o revocare l'accesso quando vuoi."),
         (ACCENT, "Privato", "Nessun account e nessun dato raccolto: tutto resta fra il PC e i tuoi dispositivi, cifrato."),
+        (ACCENT2, "Avvio automatico", "PadLink si avvia all'accesso a Windows, nell'area di notifica. Puoi disattivarlo "
+                                      "dalle opzioni nella finestra di PadLink."),
     )
     for i, (color, title, desc) in enumerate(points):
         if i:
@@ -1066,7 +1069,20 @@ def ensure_consent(settings: Any) -> bool:
 
         ensure_private_dir(settings.data_dir)
         atomic_write_bytes(path, json.dumps({"version": CONSENT_VERSION, "accepted_at": int(time.time())}).encode())
+        _enable_autostart_on_first_run()
     return accepted.get()
+
+
+def _enable_autostart_on_first_run() -> None:
+    """Autostart on by default (announced in the consent window); later choices in the options are kept."""
+    from .winpkg import is_packaged
+
+    if is_packaged():  # MSIX: the manifest StartupTask is enabled by default
+        return
+    try:
+        set_autostart(True)
+    except OSError:
+        pass  # the options checkbox shows it off; the user can retry from there
 
 
 # ---- entry point ------------------------------------------------------------------------------
